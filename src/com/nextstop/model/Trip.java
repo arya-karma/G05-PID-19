@@ -4,6 +4,8 @@ import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 public class Trip implements Serializable {
     private static final long serialVersionUID = 1L;
@@ -24,6 +26,20 @@ public class Trip implements Serializable {
     public void addActivity(Activity activity) {
         activities.add(activity);
         activities.sort(Comparator.comparingInt(Activity::getDayNumber));
+    }
+
+    public List<Activity> getActivitiesSortedByCostDesc() {
+        return activities.stream()
+                .sorted(Comparator.comparingDouble(Activity::getCost).reversed())
+                .collect(Collectors.toList());
+    }
+
+    public Map<ActivityCategory, Double> getCategoryExpenseBreakdown() {
+        return activities.stream()
+                .collect(Collectors.groupingBy(
+                        Activity::getCategory,
+                        Collectors.summingDouble(Activity::getCost)
+                ));
     }
 
     public double getTotalSpent() {

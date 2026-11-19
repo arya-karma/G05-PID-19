@@ -3,24 +3,27 @@ package com.nextstop.service;
 import com.nextstop.exception.BudgetExceededException;
 import com.nextstop.exception.InvalidTripDataException;
 import com.nextstop.model.Activity;
+import com.nextstop.model.ActivityCategory;
 import com.nextstop.model.Trip;
-import com.nextstop.persistence.FileStorageManager;
+import com.nextstop.persistence.DatabaseManager;
 
-import java.io.IOException;
+import java.sql.SQLException;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 public class NextStopService {
     private final Map<String, Trip> tripRegistry;
-    private final FileStorageManager storageManager;
+    private final DatabaseManager dbManager;
 
     public NextStopService() {
-        this.storageManager = new FileStorageManager();
-        this.tripRegistry = storageManager.loadTrips();
+        this.dbManager = new DatabaseManager();
+        this.tripRegistry = dbManager.loadAllTrips();
     }
 
     public void createTrip(String tripId, String destination, int days, double budget)
-            throws InvalidTripDataException, IOException {
+            throws InvalidTripDataException, SQLException {
         if (tripId == null || tripId.isBlank() || destination == null || destination.isBlank()) {
             throw new InvalidTripDataException("Trip ID and Destination cannot be blank.");
         }
@@ -32,12 +35,13 @@ public class NextStopService {
             throw new InvalidTripDataException("Trip ID '" + normalizedId + "' already exists.");
         }
 
-        tripRegistry.put(normalizedId, new Trip(normalizedId, destination.trim(), days, budget));
-        storageManager.saveTrips(tripRegistry);
+        Trip newTrip = new Trip(normalizedId, destination.trim(), days, budget);
+        dbManager.insertTrip(newTrip);
+        tripRegistry.put(normalizedId, newTrip);
     }
 
-    public void addActivity(String tripId, int day, String title, String category, double cost)
-            throws InvalidTripDataException, BudgetExceededException, IOException {
+    public void addActivity(String tripId, int day, String title, ActivityCategory category, double cost)
+            throws InvalidTripDataException, BudgetExceededException, SQLException {
         Trip trip = tripRegistry.get(tripId.trim().toUpperCase());
         if (trip == null) {
             throw new InvalidTripDataException("No trip found with ID: " + tripId);
@@ -57,8 +61,22 @@ public class NextStopService {
                     cost, trip.getRemainingBudget(), trip.getDestination()));
         }
 
-        trip.addActivity(new Activity(day, title.trim(), category.trim(), cost));
-        storageManager.saveTrips(tripRegistry);
+        Activity activity = new Activity(day, title.trim(), category, cost);
+        dbManager.insertActivity(trip.getTripId(), activity);
+        trip.addActivity(activity);
+    }
+
+    public List<Trip> searchByDestination(String keyword) {
+        String query = keyword.trim().toLowerCase();
+        return tripRegistry.values().stream()
+                .filter(t -> t.getDestination().toLowerCase().contains(query))
+                .collect(Collectors.toList());
+    }
+
+    public List<Trip> filterByMaxBudget(double maxBudget) {
+        return tripRegistry.values().stream()
+                .filter(t -> t.getTotalBudget() <= maxBudget)
+                .collect(Collectors.toList());
     }
 
     public Trip getTrip(String tripId) {
@@ -69,9 +87,10 @@ public class NextStopService {
         return tripRegistry.values();
     }
 
-    public boolean deleteTrip(String tripId) throws IOException {
-        if (tripRegistry.remove(tripId.trim().toUpperCase()) != null) {
-            storageManager.saveTrips(tripRegistry);
+    public boolean deleteTrip(String tripId) throws SQLException {
+        String normalizedId = tripId.trim().toUpperCase();
+        if (dbManager.deleteTrip(normalizedId)) {
+            tripRegistry.remove(normalizedId);
             return true;
         }
         return false;
