@@ -1,19 +1,18 @@
 package com.nextstop.model;
 
-import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
-public class Trip implements Serializable {
-    private static final long serialVersionUID = 1L;
+public class Trip {
     private String tripId;
     private String destination;
     private int durationDays;
     private double totalBudget;
     private List<Activity> activities;
+    private List<PackingItem> packingList;
 
     public Trip(String tripId, String destination, int durationDays, double totalBudget) {
         this.tripId = tripId;
@@ -21,6 +20,7 @@ public class Trip implements Serializable {
         this.durationDays = durationDays;
         this.totalBudget = totalBudget;
         this.activities = new ArrayList<>();
+        this.packingList = new ArrayList<>();
     }
 
     public void addActivity(Activity activity) {
@@ -28,22 +28,32 @@ public class Trip implements Serializable {
         activities.sort(Comparator.comparingInt(Activity::getDayNumber));
     }
 
+    public void addPackingItem(PackingItem item) {
+        packingList.add(item);
+    }
+
     public List<Activity> getActivitiesSortedByCostDesc() {
-        return activities.stream()
-                .sorted(Comparator.comparingDouble(Activity::getCost).reversed())
-                .collect(Collectors.toList());
+        List<Activity> sorted = new ArrayList<>(activities);
+        sorted.sort(Comparator.comparingDouble(Activity::getCost).reversed());
+        return sorted;
     }
 
     public Map<ActivityCategory, Double> getCategoryExpenseBreakdown() {
-        return activities.stream()
-                .collect(Collectors.groupingBy(
-                        Activity::getCategory,
-                        Collectors.summingDouble(Activity::getCost)
-                ));
+        Map<ActivityCategory, Double> breakdown = new EnumMap<>(ActivityCategory.class);
+        for (Activity act : activities) {
+            ActivityCategory cat = act.getCategory();
+            double current = breakdown.getOrDefault(cat, 0.0);
+            breakdown.put(cat, current + act.getCost());
+        }
+        return breakdown;
     }
 
     public double getTotalSpent() {
-        return activities.stream().mapToDouble(Activity::getCost).sum();
+        double total = 0.0;
+        for (Activity act : activities) {
+            total += act.getCost();
+        }
+        return total;
     }
 
     public double getRemainingBudget() {
@@ -55,4 +65,5 @@ public class Trip implements Serializable {
     public int getDurationDays() { return durationDays; }
     public double getTotalBudget() { return totalBudget; }
     public List<Activity> getActivities() { return activities; }
+    public List<PackingItem> getPackingList() { return packingList; }
 }

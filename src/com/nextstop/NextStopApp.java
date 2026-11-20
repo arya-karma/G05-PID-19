@@ -4,11 +4,10 @@ import com.nextstop.exception.BudgetExceededException;
 import com.nextstop.exception.InvalidTripDataException;
 import com.nextstop.model.Activity;
 import com.nextstop.model.ActivityCategory;
+import com.nextstop.model.PackingItem;
 import com.nextstop.model.Trip;
-import com.nextstop.persistence.ItineraryExporter;
 import com.nextstop.service.NextStopService;
 
-import java.io.IOException;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
@@ -30,7 +29,7 @@ public class NextStopApp {
             System.out.println("[3] View Itinerary, Analytics & Sorting");
             System.out.println("[4] List All Saved Trips");
             System.out.println("[5] Search / Filter Trips");
-            System.out.println("[6] Export Trip Itinerary (.txt Report)");
+            System.out.println("[6] Trip Packing Checklist");
             System.out.println("[7] Delete a Trip");
             System.out.println("[8] Exit NextStop");
             System.out.print("Enter choice (1-8): ");
@@ -46,7 +45,7 @@ public class NextStopApp {
                         String dest = scanner.nextLine();
                         System.out.print("Duration (Days): ");
                         int days = Integer.parseInt(scanner.nextLine().trim());
-                        System.out.print("Total Budget (₹): ");
+                        System.out.print("Total Budget (Rs.): ");
                         double budget = Double.parseDouble(scanner.nextLine().trim());
 
                         service.createTrip(id, dest, days, budget);
@@ -61,7 +60,7 @@ public class NextStopApp {
                         String title = scanner.nextLine();
                         System.out.print("Category (TRANSPORT / STAY / FOOD / SIGHTSEEING / OTHER): ");
                         ActivityCategory category = ActivityCategory.fromString(scanner.nextLine());
-                        System.out.print("Cost (₹): ");
+                        System.out.print("Cost (Rs.): ");
                         double cost = Double.parseDouble(scanner.nextLine().trim());
 
                         service.addActivity(id, day, title, category, cost);
@@ -82,7 +81,7 @@ public class NextStopApp {
                             System.out.println("\n--------------------------------------------------");
                             System.out.printf("TRIP: %s (%s) | %d Days\n",
                                     trip.getDestination().toUpperCase(), trip.getTripId(), trip.getDurationDays());
-                            System.out.printf("Budget: ₹%.2f | Spent: ₹%.2f | Balance: ₹%.2f\n",
+                            System.out.printf("Budget: Rs. %.2f | Spent: Rs. %.2f | Balance: Rs. %.2f\n",
                                     trip.getTotalBudget(), trip.getTotalSpent(), trip.getRemainingBudget());
                             System.out.println("--------------------------------------------------");
 
@@ -95,7 +94,7 @@ public class NextStopApp {
                                 System.out.println("\n--- CATEGORY EXPENSE ANALYTICS ---");
                                 for (Map.Entry<ActivityCategory, Double> entry : trip.getCategoryExpenseBreakdown().entrySet()) {
                                     double pct = (entry.getValue() / trip.getTotalBudget()) * 100;
-                                    System.out.printf("  %-12s : ₹%8.2f (%.1f%% of budget)\n",
+                                    System.out.printf("  %-12s : Rs. %8.2f (%.1f%% of budget)\n",
                                             entry.getKey(), entry.getValue(), pct);
                                 }
                             }
@@ -107,7 +106,7 @@ public class NextStopApp {
                         } else {
                             System.out.println("\n--- SAVED TRIPS ---");
                             for (Trip t : service.getAllTrips()) {
-                                System.out.printf("[%s] %-15s | %d Days | Balance: ₹%.2f\n",
+                                System.out.printf("[%s] %-15s | %d Days | Balance: Rs. %.2f\n",
                                         t.getTripId(), t.getDestination(), t.getDurationDays(), t.getRemainingBudget());
                             }
                         }
@@ -117,7 +116,7 @@ public class NextStopApp {
                         String filterChoice = scanner.nextLine().trim();
                         List<Trip> results;
                         if (filterChoice.equals("2")) {
-                            System.out.print("Enter Max Budget (₹): ");
+                            System.out.print("Enter Max Budget (Rs.): ");
                             double max = Double.parseDouble(scanner.nextLine().trim());
                             results = service.filterByMaxBudget(max);
                         } else {
@@ -130,19 +129,41 @@ public class NextStopApp {
                         } else {
                             System.out.println("\n--- SEARCH RESULTS ---");
                             for (Trip t : results) {
-                                System.out.printf("[%s] %-15s | %d Days | Budget: ₹%.2f\n",
+                                System.out.printf("[%s] %-15s | %d Days | Budget: Rs. %.2f\n",
                                         t.getTripId(), t.getDestination(), t.getDurationDays(), t.getTotalBudget());
                             }
                         }
                     }
                     case "6" -> {
-                        System.out.print("Enter Trip ID to export: ");
-                        Trip trip = service.getTrip(scanner.nextLine());
+                        System.out.print("Enter Trip ID: ");
+                        String tripId = scanner.nextLine();
+                        Trip trip = service.getTrip(tripId);
                         if (trip == null) {
                             System.out.println("-> Trip not found.");
                         } else {
-                            String path = ItineraryExporter.exportToTextFile(trip);
-                            System.out.println("-> Itinerary exported successfully to: " + path);
+                            System.out.println("\n--- PACKING CHECKLIST (" + trip.getDestination().toUpperCase() + ") ---");
+                            if (trip.getPackingList().isEmpty()) {
+                                System.out.println("  Checklist is empty.");
+                            } else {
+                                for (PackingItem item : trip.getPackingList()) {
+                                    System.out.println("  " + item.getStatusLine());
+                                }
+                            }
+                            System.out.print("\nOptions: [1] Add Item  [2] Mark Item Packed  [3] Back : ");
+                            String sub = scanner.nextLine().trim();
+                            if (sub.equals("1")) {
+                                System.out.print("Item Name: ");
+                                String itemName = scanner.nextLine();
+                                System.out.print("Quantity: ");
+                                int qty = Integer.parseInt(scanner.nextLine().trim());
+                                service.addPackingItem(tripId, itemName, qty);
+                                System.out.println("-> Item added to packing checklist.");
+                            } else if (sub.equals("2")) {
+                                System.out.print("Enter Item ID (#) to mark packed: ");
+                                int itemId = Integer.parseInt(scanner.nextLine().trim());
+                                service.markItemPacked(tripId, itemId);
+                                System.out.println("-> Item #" + itemId + " marked as packed [X]!");
+                            }
                         }
                     }
                     case "7" -> {
@@ -162,8 +183,6 @@ public class NextStopApp {
                 System.out.println("[Validation Error] " + e.getMessage());
             } catch (SQLException e) {
                 System.out.println("[MySQL Error] " + e.getMessage());
-            } catch (IOException e) {
-                System.out.println("[Export Error] " + e.getMessage());
             }
         }
         scanner.close();
