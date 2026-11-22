@@ -8,14 +8,16 @@ import java.util.Map;
 
 public class Trip {
     private String tripId;
+    private int userId;
     private String destination;
     private int durationDays;
     private double totalBudget;
     private List<Activity> activities;
     private List<PackingItem> packingList;
 
-    public Trip(String tripId, String destination, int durationDays, double totalBudget) {
+    public Trip(String tripId, int userId, String destination, int durationDays, double totalBudget) {
         this.tripId = tripId;
+        this.userId = userId;
         this.destination = destination;
         this.durationDays = durationDays;
         this.totalBudget = totalBudget;
@@ -61,6 +63,7 @@ public class Trip {
     }
 
     public String getTripId() { return tripId; }
+    public int getUserId() { return userId; }
     public String getDestination() { return destination; }
     public int getDurationDays() { return durationDays; }
     public double getTotalBudget() { return totalBudget; }

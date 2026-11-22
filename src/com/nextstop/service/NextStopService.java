@@ -3,13 +3,18 @@ package com.nextstop.service;
 import com.nextstop.dao.ActivityDAO;
 import com.nextstop.dao.PackingItemDAO;
 import com.nextstop.dao.TripDAO;
+import com.nextstop.dao.UserDAO;
 import com.nextstop.exception.BudgetExceededException;
 import com.nextstop.exception.InvalidTripDataException;
 import com.nextstop.model.Activity;
 import com.nextstop.model.ActivityCategory;
 import com.nextstop.model.PackingItem;
 import com.nextstop.model.Trip;
+import com.nextstop.model.User;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -19,30 +24,82 @@ import java.util.Map;
 
 public class NextStopService {
     private final Map<String, Trip> tripRegistry = new HashMap<>();
+    private final UserDAO userDAO;
     private final TripDAO tripDAO;
     private final ActivityDAO activityDAO;
     private final PackingItemDAO packingItemDAO;
+    private User currentUser;
 
     public NextStopService() {
+        this.userDAO = new UserDAO();
         this.tripDAO = new TripDAO();
         this.activityDAO = new ActivityDAO();
         this.packingItemDAO = new PackingItemDAO();
-        loadFromDatabase();
     }
 
-    private void loadFromDatabase() {
-        try {
-            for (Trip trip : tripDAO.findAll()) {
-                for (Activity act : activityDAO.findByTripId(trip.getTripId())) {
-                    trip.addActivity(act);
-                }
-                for (PackingItem item : packingItemDAO.findByTripId(trip.getTripId())) {
-                    trip.addPackingItem(item);
-                }
-                tripRegistry.put(trip.getTripId(), trip);
+    public User signUp(String username, String password) throws InvalidTripDataException, SQLException {
+        if (username == null || username.isBlank() || password == null || password.length() < 4) {
+            throw new InvalidTripDataException("Username cannot be blank and password must be at least 4 characters.");
+        }
+        String cleanUser = username.trim().toLowerCase();
+        if (userDAO.findByUsername(cleanUser) != null) {
+            throw new InvalidTripDataException("Username '" + cleanUser + "' is already taken.");
+        }
+
+        User newUser = new User(cleanUser, hashPassword(password));
+        userDAO.save(newUser);
+        this.currentUser = newUser;
+        tripRegistry.clear();
+        return newUser;
+    }
+
+    public User signIn(String username, String password) throws InvalidTripDataException, SQLException {
+        if (username == null || username.isBlank() || password == null || password.isBlank()) {
+            throw new InvalidTripDataException("Username and password are required.");
+        }
+        User user = userDAO.findByUsername(username.trim().toLowerCase());
+        if (user == null || !user.getPasswordHash().equals(hashPassword(password))) {
+            throw new InvalidTripDataException("Invalid username or password.");
+        }
+
+        this.currentUser = user;
+        loadUserTrips();
+        return user;
+    }
+
+    public void signOut() {
+        this.currentUser = null;
+        this.tripRegistry.clear();
+    }
+
+    public User getCurrentUser() {
+        return currentUser;
+    }
+
+    private void loadUserTrips() throws SQLException {
+        tripRegistry.clear();
+        for (Trip trip : tripDAO.findByUserId(currentUser.getUserId())) {
+            for (Activity act : activityDAO.findByTripId(trip.getTripId())) {
+                trip.addActivity(act);
             }
-        } catch (SQLException e) {
-            System.out.println("[Database Warning] Could not load data: " + e.getMessage());
+            for (PackingItem item : packingItemDAO.findByTripId(trip.getTripId())) {
+                trip.addPackingItem(item);
+            }
+            tripRegistry.put(trip.getTripId(), trip);
+        }
+    }
+
+    private String hashPassword(String password) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] hash = md.digest(password.getBytes(StandardCharsets.UTF_8));
+            StringBuilder hex = new StringBuilder();
+            for (byte b : hash) {
+                hex.append(String.format("%02x", b));
+            }
+            return hex.toString();
+        } catch (NoSuchAlgorithmException e) {
+            throw new RuntimeException("SHA-256 algorithm unavailable", e);
         }
     }
 
@@ -55,11 +112,11 @@ public class NextStopService {
             throw new InvalidTripDataException("Duration (days) and Budget must be positive.");
         }
         String normalizedId = tripId.trim().toUpperCase();
-        if (tripRegistry.containsKey(normalizedId)) {
+        if (tripDAO.existsById(normalizedId)) {
             throw new InvalidTripDataException("Trip ID '" + normalizedId + "' already exists.");
         }
 
-        Trip newTrip = new Trip(normalizedId, destination.trim(), days, budget);
+        Trip newTrip = new Trip(normalizedId, currentUser.getUserId(), destination.trim(), days, budget);
         tripDAO.save(newTrip);
         tripRegistry.put(normalizedId, newTrip);
     }
@@ -158,7 +215,7 @@ public class NextStopService {
 
     public boolean deleteTrip(String tripId) throws SQLException {
         String normalizedId = tripId.trim().toUpperCase();
-        if (tripDAO.deleteById(normalizedId)) {
+        if (tripDAO.deleteByIdAndUser(normalizedId, currentUser.getUserId())) {
             tripRegistry.remove(normalizedId);
             return true;
         }
