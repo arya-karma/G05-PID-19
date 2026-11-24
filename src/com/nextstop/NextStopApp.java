@@ -69,11 +69,10 @@ public class NextStopApp {
                 System.out.println("[2] Add Activity to Trip");
                 System.out.println("[3] View Itinerary, Analytics & Sorting");
                 System.out.println("[4] List All Saved Trips");
-                System.out.println("[5] Search / Filter Trips");
-                System.out.println("[6] Trip Packing Checklist");
-                System.out.println("[7] Delete a Trip");
-                System.out.println("[8] Sign Out");
-                System.out.print("Enter choice (1-8): ");
+                System.out.println("[5] Trip Packing Checklist");
+                System.out.println("[6] Delete a Trip");
+                System.out.println("[7] Sign Out");
+                System.out.print("Enter choice (1-7): ");
 
                 String choice = scanner.nextLine().trim();
 
@@ -153,29 +152,6 @@ public class NextStopApp {
                             }
                         }
                         case "5" -> {
-                            System.out.print("Filter by: [1] Destination Keyword  [2] Max Budget Limit : ");
-                            String filterChoice = scanner.nextLine().trim();
-                            List<Trip> results;
-                            if (filterChoice.equals("2")) {
-                                System.out.print("Enter Max Budget (Rs.): ");
-                                double max = Double.parseDouble(scanner.nextLine().trim());
-                                results = service.filterByMaxBudget(max);
-                            } else {
-                                System.out.print("Enter Destination Keyword: ");
-                                results = service.searchByDestination(scanner.nextLine());
-                            }
-
-                            if (results.isEmpty()) {
-                                System.out.println("-> No matching trips found.");
-                            } else {
-                                System.out.println("\n--- SEARCH RESULTS ---");
-                                for (Trip t : results) {
-                                    System.out.printf("[%s] %-15s | %d Days | Budget: Rs. %.2f\n",
-                                            t.getTripId(), t.getDestination(), t.getDurationDays(), t.getTotalBudget());
-                                }
-                            }
-                        }
-                        case "6" -> {
                             System.out.print("Enter Trip ID: ");
                             String tripId = scanner.nextLine();
                             Trip trip = service.getTrip(tripId);
@@ -207,16 +183,16 @@ public class NextStopApp {
                                 }
                             }
                         }
-                        case "7" -> {
+                        case "6" -> {
                             System.out.print("Enter Trip ID to delete: ");
                             boolean deleted = service.deleteTrip(scanner.nextLine());
                             System.out.println(deleted ? "-> Trip deleted from MySQL." : "-> Trip ID not found.");
                         }
-                        case "8" -> {
+                        case "7" -> {
                             System.out.println("-> Signed out of " + service.getCurrentUser().getUsername() + ".");
                             service.signOut();
                         }
-                        default -> System.out.println("-> Invalid choice. Please enter 1 to 8.");
+                        default -> System.out.println("-> Invalid choice. Please enter 1 to 7.");
                     }
                 } catch (NumberFormatException e) {
                     System.out.println("[Input Error] Please enter valid numeric values.");

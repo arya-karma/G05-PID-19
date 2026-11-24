@@ -16,10 +16,8 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.sql.SQLException;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 public class NextStopService {
@@ -182,27 +180,6 @@ public class NextStopService {
                 break;
             }
         }
-    }
-
-    public List<Trip> searchByDestination(String keyword) {
-        String query = keyword.trim().toLowerCase();
-        List<Trip> matches = new ArrayList<>();
-        for (Trip t : tripRegistry.values()) {
-            if (t.getDestination().toLowerCase().contains(query)) {
-                matches.add(t);
-            }
-        }
-        return matches;
-    }
-
-    public List<Trip> filterByMaxBudget(double maxBudget) {
-        List<Trip> matches = new ArrayList<>();
-        for (Trip t : tripRegistry.values()) {
-            if (t.getTotalBudget() <= maxBudget) {
-                matches.add(t);
-            }
-        }
-        return matches;
     }
 
     public Trip getTrip(String tripId) {
